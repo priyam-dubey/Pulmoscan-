@@ -1,0 +1,11 @@
+# PulmoScan — Model Hyperparameters
+# VGG16-based transfer learning for pulmonary disease classification
+
+AUGMENTATION: True
+IMAGE_SIZE: [224, 224, 3]   # Required input shape for VGG16
+BATCH_SIZE: 16
+INCLUDE_TOP: False           # Exclude VGG16 classification head for fine-tuning
+EPOCHS: 25
+CLASSES: 2                   # Normal vs Pneumonia
+WEIGHTS: imagenet
+LEARNING_RATE: 0.0001        # Lower LR for stable fine-tuning

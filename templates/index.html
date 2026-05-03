@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>PulmoScan — AI Chest X-Ray Analysis</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0a0f1e;
+      --surface: #111827;
+      --surface2: #1f2937;
+      --border: #374151;
+      --accent: #3b82f6;
+      --accent2: #06b6d4;
+      --success: #10b981;
+      --danger: #ef4444;
+      --text: #f9fafb;
+      --muted: #9ca3af;
+      --radius: 16px;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    /* NAV */
+    nav {
+      width: 100%;
+      padding: 20px 40px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--border);
+      background: rgba(10,15,30,.8);
+      backdrop-filter: blur(12px);
+      position: sticky; top: 0; z-index: 10;
+    }
+    .nav-brand {
+      font-size: 22px;
+      font-weight: 800;
+      background: linear-gradient(90deg, var(--accent), var(--accent2));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      letter-spacing: -0.5px;
+    }
+    .nav-tag {
+      font-size: 12px;
+      color: var(--muted);
+      border: 1px solid var(--border);
+      padding: 4px 12px;
+      border-radius: 99px;
+    }
+
+    /* HERO */
+    .hero {
+      text-align: center;
+      padding: 64px 24px 40px;
+      max-width: 640px;
+    }
+    .hero-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(59,130,246,.1);
+      border: 1px solid rgba(59,130,246,.3);
+      border-radius: 99px;
+      padding: 5px 14px;
+      font-size: 13px;
+      color: var(--accent2);
+      margin-bottom: 20px;
+    }
+    .hero-badge::before {
+      content: '';
+      width: 6px; height: 6px;
+      background: var(--success);
+      border-radius: 50%;
+      animation: pulse 1.5s ease infinite;
+    }
+    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.3} }
+    h1 {
+      font-size: clamp(28px, 5vw, 44px);
+      font-weight: 800;
+      letter-spacing: -1px;
+      line-height: 1.1;
+      margin-bottom: 12px;
+    }
+    h1 span {
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+    .hero-sub {
+      color: var(--muted);
+      font-size: 16px;
+      line-height: 1.6;
+    }
+
+    /* CARD */
+    .card {
+      width: min(680px, 95vw);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 36px;
+      margin-bottom: 32px;
+    }
+
+    /* DROP ZONE */
+    .dropzone {
+      border: 2px dashed var(--border);
+      border-radius: 12px;
+      padding: 48px 24px;
+      text-align: center;
+      cursor: pointer;
+      transition: border-color .25s, background .25s;
+      position: relative;
+    }
+    .dropzone:hover, .dropzone.drag-over {
+      border-color: var(--accent);
+      background: rgba(59,130,246,.05);
+    }
+    .dropzone input[type="file"] {
+      position: absolute; inset: 0;
+      opacity: 0; cursor: pointer; width: 100%;
+    }
+    .dropzone-icon {
+      font-size: 48px;
+      margin-bottom: 12px;
+      display: block;
+    }
+    .dropzone-label {
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--text);
+      margin-bottom: 6px;
+    }
+    .dropzone-hint {
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    /* PREVIEW */
+    #preview-wrap {
+      display: none;
+      margin-top: 20px;
+      text-align: center;
+    }
+    #preview-wrap img {
+      max-height: 260px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      object-fit: cover;
+    }
+
+    /* BUTTON */
+    .btn-analyze {
+      display: block;
+      width: 100%;
+      margin-top: 24px;
+      padding: 14px;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      border: none;
+      border-radius: 10px;
+      color: #fff;
+      font-size: 16px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: opacity .2s, transform .2s;
+    }
+    .btn-analyze:hover:not(:disabled) { opacity: .9; transform: translateY(-1px); }
+    .btn-analyze:disabled { opacity: .4; cursor: not-allowed; }
+
+    /* LOADER */
+    .loader {
+      display: none;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      margin-top: 20px;
+      color: var(--muted);
+      font-size: 14px;
+    }
+    .spinner {
+      width: 20px; height: 20px;
+      border: 2px solid var(--border);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin .8s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* RESULT */
+    #result {
+      display: none;
+      margin-top: 24px;
+      border-radius: 12px;
+      padding: 24px;
+      border: 1px solid var(--border);
+    }
+    #result.normal { border-color: var(--success); background: rgba(16,185,129,.08); }
+    #result.disease { border-color: var(--danger); background: rgba(239,68,68,.08); }
+    .result-label {
+      font-size: 22px;
+      font-weight: 800;
+      margin-bottom: 6px;
+    }
+    .result-label.normal { color: var(--success); }
+    .result-label.disease { color: var(--danger); }
+    .result-conf {
+      font-size: 14px;
+      color: var(--muted);
+    }
+    .confidence-bar-bg {
+      height: 6px;
+      background: rgba(255,255,255,.08);
+      border-radius: 99px;
+      overflow: hidden;
+      margin-top: 12px;
+    }
+    .confidence-bar-fill {
+      height: 100%;
+      border-radius: 99px;
+      transition: width 1s ease;
+    }
+    .confidence-bar-fill.normal { background: var(--success); }
+    .confidence-bar-fill.disease { background: var(--danger); }
+
+    /* FOOTER */
+    footer {
+      margin-top: auto;
+      padding: 20px;
+      font-size: 12px;
+      color: var(--muted);
+      text-align: center;
+    }
+    footer span { color: var(--accent); }
+  </style>
+</head>
+<body>
+
+<nav>
+  <span class="nav-brand">PulmoScan</span>
+  <span class="nav-tag">VGG16 · TensorFlow · Flask</span>
+</nav>
+
+<div class="hero">
+  <div class="hero-badge">AI-Powered Radiology Assistant</div>
+  <h1>Chest X-Ray <span>Disease Detection</span></h1>
+  <p class="hero-sub">
+    Upload a chest X-ray image and let PulmoScan's deep learning model
+    classify it for signs of pulmonary disease in seconds.
+  </p>
+</div>
+
+<div class="card">
+  <div class="dropzone" id="dropzone">
+    <input type="file" id="file-input" accept="image/*" />
+    <span class="dropzone-icon">🫁</span>
+    <div class="dropzone-label">Drop your chest X-ray here</div>
+    <div class="dropzone-hint">or click to browse — JPG, PNG, DICOM-exported</div>
+  </div>
+
+  <div id="preview-wrap">
+    <img id="preview-img" src="" alt="Preview" />
+  </div>
+
+  <div class="loader" id="loader">
+    <div class="spinner"></div>
+    Analyzing scan ...
+  </div>
+
+  <button class="btn-analyze" id="analyze-btn" disabled>
+    Analyze Scan
+  </button>
+
+  <div id="result">
+    <div class="result-label" id="result-label">—</div>
+    <div class="result-conf" id="result-conf">—</div>
+    <div class="confidence-bar-bg">
+      <div class="confidence-bar-fill" id="conf-bar" style="width:0%"></div>
+    </div>
+  </div>
+</div>
+
+<footer>
+  Built by <span>Priyambad Kumar Dubey</span> · PulmoScan v1.0 · VGG16 Transfer Learning
+</footer>
+
+<script>
+  const fileInput  = document.getElementById('file-input');
+  const dropzone   = document.getElementById('dropzone');
+  const previewWrap = document.getElementById('preview-wrap');
+  const previewImg = document.getElementById('preview-img');
+  const analyzeBtn = document.getElementById('analyze-btn');
+  const loader     = document.getElementById('loader');
+  const resultDiv  = document.getElementById('result');
+  const resultLabel = document.getElementById('result-label');
+  const resultConf  = document.getElementById('result-conf');
+  const confBar     = document.getElementById('conf-bar');
+
+  let base64Image = null;
+
+  ['dragover','dragleave','drop'].forEach(evt => {
+    dropzone.addEventListener(evt, e => e.preventDefault());
+  });
+  dropzone.addEventListener('dragover', () => dropzone.classList.add('drag-over'));
+  dropzone.addEventListener('dragleave', () => dropzone.classList.remove('drag-over'));
+  dropzone.addEventListener('drop', e => {
+    dropzone.classList.remove('drag-over');
+    const file = e.dataTransfer.files[0];
+    if (file) handleFile(file);
+  });
+
+  fileInput.addEventListener('change', () => {
+    if (fileInput.files[0]) handleFile(fileInput.files[0]);
+  });
+
+  function handleFile(file) {
+    const reader = new FileReader();
+    reader.onload = e => {
+      const dataUrl = e.target.result;
+      base64Image = dataUrl.split(',')[1];
+      previewImg.src = dataUrl;
+      previewWrap.style.display = 'block';
+      analyzeBtn.disabled = false;
+      resultDiv.style.display = 'none';
+    };
+    reader.readAsDataURL(file);
+  }
+
+  analyzeBtn.addEventListener('click', async () => {
+    if (!base64Image) return;
+    analyzeBtn.disabled = true;
+    loader.style.display = 'flex';
+    resultDiv.style.display = 'none';
+
+    try {
+      const res = await fetch('/predict', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ image: base64Image }),
+      });
+      const data = await res.json();
+      const item = data[0];
+
+      const isDisease = item.prediction !== 'Normal';
+      const cls = isDisease ? 'disease' : 'normal';
+      const confNum = parseFloat(item.confidence);
+
+      resultLabel.textContent  = item.prediction;
+      resultLabel.className    = `result-label ${cls}`;
+      resultConf.textContent   = `Confidence: ${item.confidence} · Raw score: ${item.raw_score}`;
+      confBar.className        = `confidence-bar-fill ${cls}`;
+      confBar.style.width      = '0%';
+      resultDiv.className      = `result ${cls}`;
+      resultDiv.style.display  = 'block';
+
+      // Animate bar
+      setTimeout(() => { confBar.style.width = confNum + '%'; }, 50);
+    } catch (err) {
+      resultLabel.textContent = 'Error analyzing scan.';
+      resultLabel.className   = 'result-label disease';
+      resultDiv.className     = 'result disease';
+      resultDiv.style.display = 'block';
+    } finally {
+      loader.style.display = 'none';
+      analyzeBtn.disabled  = false;
+    }
+  });
+</script>
+</body>
+</html>

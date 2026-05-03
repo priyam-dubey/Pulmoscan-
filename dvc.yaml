@@ -1,0 +1,54 @@
+stages:
+  ingest_data:
+    cmd: python pulmoscan/Pipeline/Training_Pipeline/data_ingestion_runner.py
+    deps:
+      - Config/config.yaml
+      - pulmoscan/Components/DataIngestion.py
+    outs:
+      - Artifacts/data_ingestion/chest_xray
+
+  build_base_model:
+    cmd: python pulmoscan/Pipeline/Training_Pipeline/base_model_runner.py
+    deps:
+      - Config/config.yaml
+      - params.yaml
+      - pulmoscan/Components/BaseModelBuilder.py
+    params:
+      - CLASSES
+      - IMAGE_SIZE
+      - INCLUDE_TOP
+      - LEARNING_RATE
+      - WEIGHTS
+    outs:
+      - Artifacts/base_model
+
+  train_model:
+    cmd: python pulmoscan/Pipeline/Training_Pipeline/model_trainer_runner.py
+    deps:
+      - Config/config.yaml
+      - params.yaml
+      - Artifacts/data_ingestion/chest_xray
+      - Artifacts/base_model
+      - pulmoscan/Components/ModelTrainer.py
+    params:
+      - AUGMENTATION
+      - BATCH_SIZE
+      - EPOCHS
+      - IMAGE_SIZE
+    outs:
+      - Artifacts/model_training/pulmoscan_model.h5
+
+  evaluate_model:
+    cmd: python pulmoscan/Pipeline/Training_Pipeline/evaluation_runner.py
+    deps:
+      - Config/config.yaml
+      - params.yaml
+      - Artifacts/data_ingestion/chest_xray
+      - Artifacts/model_training/pulmoscan_model.h5
+      - pulmoscan/Components/ModelEvaluator.py
+    params:
+      - BATCH_SIZE
+      - IMAGE_SIZE
+    metrics:
+      - scores.json:
+          cache: false
